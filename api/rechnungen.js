@@ -295,6 +295,8 @@ async function mailVorschlag(api, id, art) {
   const einst = await einstellungen(api)
   const r = await holen(api, id)
   const [kunde] = r.kunde_id ? await api.rest(`kunden?id=eq.${r.kunde_id}&select=*`) : [null]
+  // Spielername nur, wenn die Rechnung nicht anonym ist (dann ist dateiname leer)
+  const [sp] = r.spieler_id && r.dateiname ? await api.rest(`spieler?id=eq.${r.spieler_id}&select=name`) : [null]
   const werte = {
     anrede: kunde ? anredeZeile(kunde) : 'Sehr geehrte Damen und Herren,',
     vorname: kunde?.vorname || '',
@@ -303,7 +305,7 @@ async function mailVorschlag(api, id, art) {
     faellig: datumDE(r.faellig_am),
     betrag: euro(r.brutto),
     monat: monatText(r.leistung_von || r.rechnungsdatum),
-    von_spieler: ''
+    von_spieler: sp?.name ? ` von ${sp.name}` : ''
   }
   const erinnerung = art === 'erinnerung'
   return {
