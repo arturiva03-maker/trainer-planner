@@ -26,7 +26,8 @@ const isPoolAllowed = (email?: string | null) =>
 // Lexoffice-Rechnungen: jeder Trainer mit eigenem Lexoffice-Konto. Muss zur
 // LEXOFFICE_KEY_ENV-Map in api/lexoffice.js passen (dort liegt pro E-Mail der
 // zugehoerige API-Key).
-const LEXOFFICE_ALLOWED_EMAILS: readonly string[] = ['arturiva03@gmail.com', 'zlatanpalazov60@gmail.com']
+// Artur schreibt seit 02.12.2026 eigene Rechnungen (src/Rechnungen.tsx), nur Zlatan nutzt noch lexoffice.
+const LEXOFFICE_ALLOWED_EMAILS: readonly string[] = ['zlatanpalazov60@gmail.com']
 const isLexofficeAllowed = (email?: string | null) =>
   !!email && LEXOFFICE_ALLOWED_EMAILS.includes(email.toLowerCase())
 
@@ -5601,7 +5602,7 @@ function AbrechnungView({
                           onClick={() => openEigeneRechnung(item)}
                           title="Eigene Rechnung erstellen"
                         >
-                          Neue Rechnung
+                          Rechnung
                         </button>
                       )}
                       <select
@@ -5679,7 +5680,7 @@ function AbrechnungView({
                     onClick={() => openEigeneRechnung(item)}
                     title="Eigene Rechnung erstellen"
                   >
-                    Neue Rechnung
+                    Rechnung
                   </button>
                 )}
                 <select
@@ -6070,7 +6071,7 @@ function AbrechnungView({
                 )}
                 {rechnungModulEnabled && (
                   <button className="btn btn-primary" onClick={() => openEigeneRechnung(detail)}>
-                    Neue Rechnung
+                    Rechnung
                   </button>
                 )}
                 <button className="btn btn-secondary" onClick={() => setSelectedSpielerDetail(null)}>

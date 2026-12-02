@@ -25,7 +25,7 @@ const SUPABASE_KEY = 'sb_publishable_zuOjODCzbtfeymLDEJ7Mzw_bbR0eKTR'
 // API-Key. E-Mail -> Name der Env-Var, in der dieser Key auf dem Server liegt.
 // Neuer Trainer = Zeile hier ergaenzen + Env-Var in Vercel anlegen.
 const LEXOFFICE_KEY_ENV = {
-  'arturiva03@gmail.com': 'LEXOFFICE_API_KEY',
+  // Artur: seit 02.12.2026 eigene Rechnungen ueber api/rechnungen.js
   'zlatanpalazov60@gmail.com': 'LEXOFFICE_API_KEY_ZLATAN'
 }
 
