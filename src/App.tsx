@@ -3327,7 +3327,7 @@ function AbrechnungBereich(
           onUpdate={abrechnungProps.onUpdate}
         />
       )}
-      {aktiv === 'rechnungen' && <RechnungenView />}
+      {aktiv === 'rechnungen' && <RechnungenView onChanged={abrechnungProps.onUpdate} />}
       {aktiv === 'trainer' && (
         <AbrechnungTrainerView
           trainings={abrechnungProps.trainings}

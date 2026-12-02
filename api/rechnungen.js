@@ -356,16 +356,47 @@ async function stornieren(api, user, b) {
     }
   })
   await api.rest(`rechnungen?id=eq.${r.id}`, { method: 'PATCH', body: { status: 'storniert' } })
+  await trainingsNachziehen(api, user, r, 'offen')
   return pdfAblegen(api, user, storno, einst)
 }
 
-async function bezahlt(api, b) {
+// Trainings einer Rechnung im Bezahlstatus nachziehen (nur echte Rechnungen).
+// ziel: 'bezahlt' | 'ausstehend' | 'offen'. Bar bezahlte Stunden bleiben immer unberuehrt;
+// bei 'offen' (Storno) bleiben auch per Ueberweisung bezahlte Stunden unberuehrt.
+export async function trainingsNachziehen(api, user, r, ziel) {
+  if (r.kreis !== 'RE' || !r.spieler_id || !r.training_ids?.length) return 0
+  const vorhanden = await api.rest(
+    `spieler_training_payments?spieler_id=eq.${r.spieler_id}&training_id=in.(${r.training_ids.join(',')})&select=training_id,bezahlt,bar_bezahlt,ausstehend`
+  )
+  const stand = new Map(vorhanden.map((x) => [x.training_id, x]))
+  const werte = {
+    bezahlt: { bezahlt: true, bar_bezahlt: false, ausstehend: false },
+    ausstehend: { bezahlt: false, bar_bezahlt: false, ausstehend: true },
+    offen: { bezahlt: false, bar_bezahlt: false, ausstehend: false }
+  }[ziel]
+  const zeilen = r.training_ids
+    .filter((tid) => {
+      const x = stand.get(tid)
+      if (x?.bar_bezahlt) return false
+      if (ziel === 'offen' && x?.bezahlt) return false
+      return true
+    })
+    .map((tid) => ({ user_id: user.id, training_id: tid, spieler_id: r.spieler_id, ...werte }))
+  if (!zeilen.length) return 0
+  await api.rest('spieler_training_payments?on_conflict=training_id,spieler_id', {
+    method: 'POST', body: zeilen, prefer: 'resolution=merge-duplicates,return=minimal'
+  })
+  return zeilen.length
+}
+
+async function bezahlt(api, user, b) {
   const body = b.bezahlt
     ? { status: 'bezahlt', bezahlt_am: b.bezahlt_am || heuteBerlin() }
     : { status: 'offen', bezahlt_am: null }
-  const [r] = await api.rest(`rechnungen?id=eq.${b.id}&status=neq.storniert`, { method: 'PATCH', body })
+  const [r] = await api.rest(`rechnungen?id=eq.${b.id}&status=neq.storniert&art=eq.rechnung`, { method: 'PATCH', body })
   if (!r) throw fehler(400, 'Status nicht geändert (storniert oder nicht gefunden).')
-  return r
+  const stunden = await trainingsNachziehen(api, user, r, b.bezahlt ? 'bezahlt' : 'ausstehend')
+  return { rechnung: r, stunden }
 }
 
 async function pdfLink(api, user, id) {
@@ -508,7 +539,7 @@ export default async function handler(req, res) {
       case 'mail-vorschlag': ergebnis = await mailVorschlag(api, b.id, b.art); break
       case 'senden': ergebnis = { rechnung: await senden(api, user, b) }; break
       case 'stornieren': ergebnis = { rechnung: await stornieren(api, user, b) }; break
-      case 'bezahlt': ergebnis = { rechnung: await bezahlt(api, b) }; break
+      case 'bezahlt': ergebnis = await bezahlt(api, user, b); break
       case 'pdf': ergebnis = await pdfLink(api, user, b.id); break
       case 'kontakte-import': ergebnis = await kontakteImport(api); break
       default: return res.status(400).json({ ok: false, error: `Unbekannte Aktion: ${action}` })

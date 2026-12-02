@@ -464,7 +464,7 @@ function MailDialog({ rechnung, art, onClose, onDone }: {
 }
 
 // ============================================================ Rechnungsliste
-export function RechnungenView() {
+export function RechnungenView({ onChanged }: { onChanged?: () => void } = {}) {
   const [rechnungen, setRechnungen] = useState<Rechnung[]>([])
   const [laden, setLaden] = useState(true)
   const [testZeigen, setTestZeigen] = useState(false)
@@ -492,10 +492,11 @@ export function RechnungenView() {
 
   const aktion = async (action: string, body: Record<string, unknown>, ok: string) => {
     setMeldung(null)
-    const r = await rechnungApi(action, body)
+    const r = await rechnungApi<{ stunden?: number }>(action, body)
     if (!r.ok) { setMeldung(`Fehler: ${r.error}`); return }
-    setMeldung(ok)
+    setMeldung(r.stunden ? `${ok} ${r.stunden} Stunde(n) in der Abrechnung angepasst.` : ok)
     neuLaden()
+    onChanged?.()
   }
 
   const kontakteImport = async () => {
