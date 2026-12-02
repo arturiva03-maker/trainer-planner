@@ -65,13 +65,12 @@ Repo schreiben. Firmendaten für den Rechnungskopf liegen in der Tabelle `rechnu
 Testrechnungen laufen mit eigenem Präfix `TEST-` und eigenem Zähler und gehen nur an Arturs
 Adresse. Der echte Zähler wird erst bei der Umstellung auf die letzte lexoffice-Nummer gesetzt.
 
-## Umstellung
+## Umstellung (erledigt 02.12.2026)
 
-1. Kontakte aus lexoffice übernehmen und Spieler verknüpfen (solange XL läuft).
-2. Letzte lexoffice-Rechnungsnummer ablesen und in `rechnung_zaehler` setzen.
-3. Erste echte Rechnung als Probe an Artur, dann der Rest.
-4. Danach lexoffice herunterstufen (Artur bestätigt den Kauf selbst). Vorher klären: UStVA Q4/2026,
-   AfA 2026 und Anlagenverzeichnis, Daten 2026 für Fröhner.
+Kontakte übernommen, echter Zähler auf die letzte lexoffice-Nummer gesetzt, lexoffice-Knopf für Artur
+entfernt, lexoffice auf den kleinsten Tarif gestuft. Laptop-Ablage mit Unterordnern Offen, Bezahlt,
+Storniert (`tools/rechnungen_sync.py`, Aufgabenplanung stündlich). Rechnungsdesign: feine Linien,
+Zahlungskasten mit GiroCode (`api/_lib/rechnung-pdf.js`).
 
 ## E-Rechnung
 
