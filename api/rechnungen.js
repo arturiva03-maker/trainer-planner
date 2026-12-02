@@ -433,15 +433,41 @@ async function kontakteImport(api) {
 }
 
 // ---------------------------------------------------------------- Laptop-Ablage
+// GET: alle echten Rechnungen mit Zielordner (Offen/Bezahlt/Storniert).
+// POST {links:[ids]}: kurzlebige Download-Links. POST {ids:[ids]}: als gesichert melden.
+function statusOrdner(x) {
+  if (x.art === 'storno' || x.status === 'storniert') return 'Storniert'
+  if (x.status === 'bezahlt') return 'Bezahlt'
+  return 'Offen'
+}
+
 async function sync(req) {
   const secret = process.env.RECHNUNG_SYNC_SECRET
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!secret || !service) throw fehler(500, 'Sync ist nicht eingerichtet.')
   if ((req.headers['x-sync-token'] || '') !== secret) throw fehler(401, 'Falscher Sync-Token.')
   const h = { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' }
+  const gueltig = (liste) => (liste || []).filter((x) => /^[0-9a-f-]{36}$/.test(x))
+
+  if (req.method === 'POST' && Array.isArray(req.body?.links)) {
+    const ids = gueltig(req.body.links)
+    if (!ids.length) return { ok: true, links: {} }
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rechnungen?id=in.(${ids.join(',')})&kreis=eq.RE&select=id,pdf_pfad`, { headers: h })
+    if (!r.ok) throw fehler(400, await r.text())
+    const links = {}
+    for (const x of await r.json()) {
+      if (!x.pdf_pfad) continue
+      const s = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${x.pdf_pfad}`, {
+        method: 'POST', headers: h, body: JSON.stringify({ expiresIn: 600 })
+      })
+      const sd = await s.json()
+      links[x.id] = `${SUPABASE_URL}/storage/v1${sd.signedURL}`
+    }
+    return { ok: true, links }
+  }
 
   if (req.method === 'POST') {
-    const ids = (req.body?.ids || []).filter((x) => /^[0-9a-f-]{36}$/.test(x))
+    const ids = gueltig(req.body?.ids)
     if (!ids.length) return { ok: true, bestaetigt: 0 }
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rechnungen?id=in.(${ids.join(',')})&laptop_gesichert_am=is.null`, {
       method: 'PATCH', headers: { ...h, Prefer: 'return=representation' },
@@ -451,24 +477,19 @@ async function sync(req) {
     return { ok: true, bestaetigt: (await r.json()).length }
   }
 
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/rechnungen?kreis=eq.RE&pdf_pfad=not.is.null&laptop_gesichert_am=is.null&select=id,nummer,dateiname,rechnungsdatum,pdf_pfad,pdf_sha256&order=laufnummer`, { headers: h })
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rechnungen?kreis=eq.RE&pdf_pfad=not.is.null&select=id,nummer,dateiname,rechnungsdatum,pdf_sha256,status,art,laptop_gesichert_am&order=laufnummer`, { headers: h })
   if (!r.ok) throw fehler(400, await r.text())
-  const offen = await r.json()
-  const liste = []
-  for (const x of offen) {
-    const s = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${x.pdf_pfad}`, {
-      method: 'POST', headers: h, body: JSON.stringify({ expiresIn: 600 })
-    })
-    const sd = await s.json()
-    liste.push({
+  return {
+    ok: true,
+    rechnungen: (await r.json()).map((x) => ({
       id: x.id,
       jahr: x.rechnungsdatum.slice(0, 4),
       datei: dateiName(x),
+      ordner: statusOrdner(x),
       sha256: x.pdf_sha256,
-      url: `${SUPABASE_URL}/storage/v1${sd.signedURL}`
-    })
+      gesichert: !!x.laptop_gesichert_am
+    }))
   }
-  return { ok: true, rechnungen: liste }
 }
 
 // ---------------------------------------------------------------- Handler

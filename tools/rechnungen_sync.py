@@ -58,6 +58,13 @@ def anfrage(url: str, token: str, daten: dict | None = None) -> dict:
         return json.loads(r.read().decode('utf-8'))
 
 
+STATUS_ORDNER = ('Offen', 'Bezahlt', 'Storniert')
+
+
+def sha(pfad: Path) -> str:
+    return hashlib.sha256(pfad.read_bytes()).hexdigest()
+
+
 def main() -> int:
     if len(sys.argv) >= 3 and sys.argv[1] == '--einrichten':
         einrichten(sys.argv[2])
@@ -70,30 +77,53 @@ def main() -> int:
     if not basis.exists():
         log(f'Basisordner fehlt: {basis}')
         return 1
+    token = konf['token']
 
-    antwort = anfrage(API, konf['token'])
-    gesichert = []
-    for r in antwort.get('rechnungen', []):
-        ziel_ordner = basis / r['jahr'] / 'Ausgangsrechnungen'
-        ziel_ordner.mkdir(parents=True, exist_ok=True)
-        ziel = ziel_ordner / r['datei']
-        with urllib.request.urlopen(r['url'], timeout=60) as f:
-            inhalt = f.read()
-        if hashlib.sha256(inhalt).hexdigest() != r['sha256']:
-            log(f'Prüfsumme stimmt nicht, übersprungen: {r["datei"]}')
-            continue
+    liste = anfrage(API, token).get('rechnungen', [])
+    fehlend = []
+    neu_gesichert = []
+    for r in liste:
+        wurzel = basis / r['jahr'] / 'Ausgangsrechnungen'
+        ziel = wurzel / r['ordner'] / r['datei']
         if ziel.exists():
-            if hashlib.sha256(ziel.read_bytes()).hexdigest() == r['sha256']:
-                gesichert.append(r['id'])
-                continue
-            log(f'Andere Datei gleichen Namens vorhanden, nicht überschrieben: {ziel}')
+            if sha(ziel) == r['sha256'] and not r['gesichert']:
+                neu_gesichert.append(r['id'])
             continue
-        ziel.write_bytes(inhalt)
-        log(f'Abgelegt: {ziel}')
-        gesichert.append(r['id'])
+        # Liegt die Datei schon in einem anderen Statusordner? Dann verschieben.
+        vorhanden = [wurzel / o / r['datei'] for o in STATUS_ORDNER if o != r['ordner']] + [wurzel / r['datei']]
+        treffer = next((v for v in vorhanden if v.exists() and sha(v) == r['sha256']), None)
+        if treffer:
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            treffer.replace(ziel)
+            log(f'Verschoben nach {r["ordner"]}: {r["datei"]}')
+            if not r['gesichert']:
+                neu_gesichert.append(r['id'])
+            continue
+        fehlend.append(r)
 
-    if gesichert:
-        best = anfrage(API, konf['token'], {'ids': gesichert})
+    if fehlend:
+        links = anfrage(API, token, {'links': [r['id'] for r in fehlend]}).get('links', {})
+        for r in fehlend:
+            url = links.get(r['id'])
+            if not url:
+                log(f'Kein Download-Link für {r["datei"]}')
+                continue
+            with urllib.request.urlopen(url, timeout=60) as f:
+                inhalt = f.read()
+            if hashlib.sha256(inhalt).hexdigest() != r['sha256']:
+                log(f'Prüfsumme stimmt nicht, übersprungen: {r["datei"]}')
+                continue
+            ziel = basis / r['jahr'] / 'Ausgangsrechnungen' / r['ordner'] / r['datei']
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            if ziel.exists():
+                log(f'Andere Datei gleichen Namens vorhanden, nicht überschrieben: {ziel}')
+                continue
+            ziel.write_bytes(inhalt)
+            log(f'Abgelegt: {ziel}')
+            neu_gesichert.append(r['id'])
+
+    if neu_gesichert:
+        best = anfrage(API, token, {'ids': neu_gesichert})
         log(f'{best.get("bestaetigt", 0)} Rechnung(en) als gesichert gemeldet.')
     return 0
 
