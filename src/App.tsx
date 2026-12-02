@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { supabase } from './supabaseClient'
 import { searchLexofficeContacts, createLexofficeInvoice } from './lexoffice'
 import { getKalenderAboLink } from './kalender'
+import { EigeneRechnungModal, RechnungenView, isRechnungModulAllowed } from './Rechnungen'
 import type { LexofficeContact, LexofficeLineItem } from './lexoffice'
 import type { User, Session } from '@supabase/supabase-js'
 import type {
@@ -555,6 +556,7 @@ function MainApp({ user }: { user: User }) {
 
   const poolEnabled = isPoolAllowed(user.email)
   const lexofficeEnabled = isLexofficeAllowed(user.email)
+  const rechnungModulEnabled = isRechnungModulAllowed(user.email)
 
   // Vier Hauptbereiche, auf Desktop (Seitenleiste) und Handy (Tab-Leiste) identisch.
   // Platzgebuehr und Trainer-Abrechnung liegen als Umschalter in der Abrechnung,
@@ -694,6 +696,7 @@ function MainApp({ user }: { user: User }) {
                 onNavigateToTraining={handleNavigateToTraining}
                 userId={user.id}
                 lexofficeEnabled={lexofficeEnabled}
+                rechnungModulEnabled={rechnungModulEnabled}
                 trainer={trainer}
               />
             )}
@@ -3266,7 +3269,7 @@ function TarifModal({
 // ============ ABRECHNUNG (Bereiche) ============
 // Eine Seite fuer alles Geld: Spieler-Abrechnung, Platzgebuehr und (falls
 // vorhanden) Trainer-Abrechnung, oben per Segment-Umschalter erreichbar.
-type AbrechnungsBereich = 'spieler' | 'platz' | 'trainer'
+type AbrechnungsBereich = 'spieler' | 'platz' | 'trainer' | 'rechnungen'
 
 function AbrechnungBereich(
   props: ComponentProps<typeof AbrechnungView> & { trainer: ComponentProps<typeof AbrechnungTrainerView>['trainer'] }
@@ -3275,7 +3278,7 @@ function AbrechnungBereich(
   const [bereich, setBereich] = useState<AbrechnungsBereich>(() => {
     try {
       const gespeichert = localStorage.getItem('abrechnung-bereich')
-      if (gespeichert === 'platz' || gespeichert === 'trainer' || gespeichert === 'spieler') return gespeichert
+      if (gespeichert === 'platz' || gespeichert === 'trainer' || gespeichert === 'spieler' || gespeichert === 'rechnungen') return gespeichert
     } catch { /* ohne Speicher einfach Standard */ }
     return 'spieler'
   })
@@ -3288,7 +3291,10 @@ function AbrechnungBereich(
     { id: 'platz', label: 'Platzgebühr' },
   ]
   if (trainer.length > 0) optionen.push({ id: 'trainer', label: 'Trainer' })
-  const aktiv: AbrechnungsBereich = bereich === 'trainer' && trainer.length === 0 ? 'spieler' : bereich
+  if (abrechnungProps.rechnungModulEnabled) optionen.push({ id: 'rechnungen', label: 'Rechnungen' })
+  const aktiv: AbrechnungsBereich =
+    (bereich === 'trainer' && trainer.length === 0) || (bereich === 'rechnungen' && !abrechnungProps.rechnungModulEnabled)
+      ? 'spieler' : bereich
 
   return (
     <div>
@@ -3320,6 +3326,7 @@ function AbrechnungBereich(
           onUpdate={abrechnungProps.onUpdate}
         />
       )}
+      {aktiv === 'rechnungen' && <RechnungenView />}
       {aktiv === 'trainer' && (
         <AbrechnungTrainerView
           trainings={abrechnungProps.trainings}
@@ -4277,7 +4284,8 @@ function AbrechnungView({
   onUpdate,
   onNavigateToTraining,
   userId,
-  lexofficeEnabled
+  lexofficeEnabled,
+  rechnungModulEnabled = false
 }: {
   trainings: Training[]
   spieler: Spieler[]
@@ -4289,6 +4297,7 @@ function AbrechnungView({
   onNavigateToTraining: (training: Training) => void
   userId: string
   lexofficeEnabled: boolean
+  rechnungModulEnabled?: boolean
 }) {
   const [selectedMonth, setSelectedMonth] = useState(() => localStorage.getItem('abrechnung_monat') || getMonthString(new Date()))
   const [filter, setFilter] = useState<'alle' | 'bezahlt' | 'offen' | 'ausstehend' | 'bar'>(
@@ -4322,6 +4331,13 @@ function AbrechnungView({
   // Bulk-Auswahl für Trainings eines Spielers
   const [selectedTrainingsForBulk, setSelectedTrainingsForBulk] = useState<Set<string>>(new Set())
   // Lexoffice-Rechnung: Daten fuer das Rechnungs-Modal (null = geschlossen)
+  const [eigeneRechnung, setEigeneRechnung] = useState<null | {
+    spieler: Spieler
+    previewItems: LexofficePreviewItem[]
+    monthStr: string
+    shippingStart: string
+    shippingEnd: string
+  }>(null)
   const [lexofficeData, setLexofficeData] = useState<null | {
     spieler: Spieler
     previewItems: LexofficePreviewItem[]
@@ -5299,6 +5315,19 @@ function AbrechnungView({
     }
   }
 
+  const openEigeneRechnung = (item: { spieler: Spieler; trainings: Training[] }) => {
+    const previewItems = buildLexofficePreview(item.spieler, item.trainings)
+    const [yy, mm] = selectedMonth.split('-').map(Number)
+    const lastDay = String(new Date(yy, mm, 0).getDate()).padStart(2, '0')
+    setEigeneRechnung({
+      spieler: item.spieler,
+      previewItems,
+      monthStr: selectedMonth,
+      shippingStart: `${selectedMonth}-01`,
+      shippingEnd: `${selectedMonth}-${lastDay}`
+    })
+  }
+
   const openLexofficeRechnung = (item: { spieler: Spieler; trainings: Training[] }) => {
     const previewItems = buildLexofficePreview(item.spieler, item.trainings)
     const [yy, mm] = selectedMonth.split('-').map(Number)
@@ -5565,6 +5594,16 @@ function AbrechnungView({
                           Rechnung
                         </button>
                       )}
+                      {rechnungModulEnabled && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-secondary"
+                          onClick={() => openEigeneRechnung(item)}
+                          title="Eigene Rechnung erstellen"
+                        >
+                          Neue Rechnung
+                        </button>
+                      )}
                       <select
                         className={`status-select is-${statusWert(item)}`}
                         aria-label={`Status für ${item.spieler.name} ändern`}
@@ -5631,6 +5670,16 @@ function AbrechnungView({
                     title="Lexoffice-Rechnung erstellen"
                   >
                     Rechnung
+                  </button>
+                )}
+                {rechnungModulEnabled && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => openEigeneRechnung(item)}
+                    title="Eigene Rechnung erstellen"
+                  >
+                    Neue Rechnung
                   </button>
                 )}
                 <select
@@ -6019,6 +6068,11 @@ function AbrechnungView({
                     Lexoffice-Rechnung
                   </button>
                 )}
+                {rechnungModulEnabled && (
+                  <button className="btn btn-primary" onClick={() => openEigeneRechnung(detail)}>
+                    Neue Rechnung
+                  </button>
+                )}
                 <button className="btn btn-secondary" onClick={() => setSelectedSpielerDetail(null)}>
                   Schließen
                 </button>
@@ -6027,6 +6081,19 @@ function AbrechnungView({
           </div>
         )
       })()}
+
+      {eigeneRechnung && (
+        <EigeneRechnungModal
+          spieler={eigeneRechnung.spieler}
+          previewItems={eigeneRechnung.previewItems}
+          monthStr={eigeneRechnung.monthStr}
+          shippingStart={eigeneRechnung.shippingStart}
+          shippingEnd={eigeneRechnung.shippingEnd}
+          onClose={() => setEigeneRechnung(null)}
+          onSaved={onUpdate}
+          onInvoiced={(trainingIds) => markSpielerAusstehendNachRechnung(eigeneRechnung.spieler.id, trainingIds)}
+        />
+      )}
 
       {lexofficeData && (
         <LexofficeRechnungModal

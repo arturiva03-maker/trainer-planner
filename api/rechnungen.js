@@ -291,7 +291,7 @@ async function holen(api, id) {
   return r
 }
 
-async function erinnerungVorschlag(api, id) {
+async function mailVorschlag(api, id, art) {
   const einst = await einstellungen(api)
   const r = await holen(api, id)
   const [kunde] = r.kunde_id ? await api.rest(`kunden?id=eq.${r.kunde_id}&select=*`) : [null]
@@ -305,10 +305,11 @@ async function erinnerungVorschlag(api, id) {
     monat: monatText(r.leistung_von || r.rechnungsdatum),
     von_spieler: ''
   }
+  const erinnerung = art === 'erinnerung'
   return {
     an: empfaengerAdresse(r, einst, kunde),
-    betreff: fuellen(einst.erinnerung_betreff, werte),
-    text: fuellen(einst.erinnerung_text, werte).replace('Hallo ,', 'Hallo,')
+    betreff: fuellen(erinnerung ? einst.erinnerung_betreff : einst.mail_betreff, werte),
+    text: fuellen(erinnerung ? einst.erinnerung_text : einst.mail_text, werte).replace('Hallo ,', 'Hallo,')
   }
 }
 
@@ -481,7 +482,7 @@ export default async function handler(req, res) {
     let ergebnis
     switch (action) {
       case 'erstellen': ergebnis = { rechnung: await erstellen(api, user, b) }; break
-      case 'erinnerung-vorschlag': ergebnis = await erinnerungVorschlag(api, b.id); break
+      case 'mail-vorschlag': ergebnis = await mailVorschlag(api, b.id, b.art); break
       case 'senden': ergebnis = { rechnung: await senden(api, user, b) }; break
       case 'stornieren': ergebnis = { rechnung: await stornieren(api, user, b) }; break
       case 'bezahlt': ergebnis = { rechnung: await bezahlt(api, b) }; break
