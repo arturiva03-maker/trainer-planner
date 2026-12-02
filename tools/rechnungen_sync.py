@@ -9,7 +9,9 @@ Einrichtung (einmalig):
 Laufen lassen (z. B. per Aufgabenplanung):
     py tools/rechnungen_sync.py
 
-Ablage: <Basisordner>\\<Jahr>\\Ausgangsrechnungen\\<Nummer> <Name>.pdf
+Ablage: <Basisordner>\\<Jahr>\\Ausgangsrechnungen\\<Offen|Bezahlt|Storniert>\\<Nummer> <Name>.pdf
+Aendert sich der Status in trainer-planner, wird die Datei beim naechsten Lauf
+in den passenden Ordner verschoben.
 Jede Datei wird gegen die SHA-256-Pruefsumme aus der Datenbank geprueft,
 erst danach wird sie als gesichert gemeldet. Vorhandene Dateien werden nie
 ueberschrieben.
