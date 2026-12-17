@@ -749,7 +749,7 @@ function KalenderView({
   )
   const [editingTraining, setEditingTraining] = useState<Training | null>(null)
   const [selectedTrainingIds, setSelectedTrainingIds] = useState<Set<string>>(new Set())
-  const [tooltip, setTooltip] = useState<{ training: Training, x: number, y: number } | null>(null)
+  const [tooltip, setTooltip] = useState<{ training: Training, x: number, y: number, links?: boolean } | null>(null)
   const longPressTimerRef = useRef<number | null>(null)
   const longPressFiredRef = useRef(false)
   const longPressStartRef = useRef<{ x: number, y: number } | null>(null)
@@ -1009,9 +1009,15 @@ function KalenderView({
   const handleTrainingMouseEnter = (e: React.MouseEvent, training: Training) => {
     if (isTouchDeviceRef.current) return
     const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect()
-    const x = Math.min(rect.right + 8, window.innerWidth - 280)
     const y = Math.min(rect.top, window.innerHeight - 240)
-    setTooltip({ training, x, y })
+    // Rechts kein Platz (z. B. Sonntag): links neben der Stunde anzeigen.
+    // Sonst würde der Tooltip die Stunde überdecken, die Maus verlässt den
+    // Block und der Tooltip schließt sofort wieder.
+    if (rect.right + 8 + 280 > window.innerWidth) {
+      setTooltip({ training, x: Math.max(rect.left - 8, 288), y, links: true })
+    } else {
+      setTooltip({ training, x: rect.right + 8, y })
+    }
   }
 
   const handleTrainingMouseLeave = () => {
@@ -1399,7 +1405,9 @@ function KalenderView({
         return (
           <div
             className="training-tooltip"
-            style={{ left: tooltip.x, top: tooltip.y }}
+            style={tooltip.links
+              ? { right: window.innerWidth - tooltip.x, top: tooltip.y }
+              : { left: tooltip.x, top: tooltip.y }}
             onClick={() => setTooltip(null)}
           >
             {t.name && <div className="tooltip-title">{t.name}</div>}
