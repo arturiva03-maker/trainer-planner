@@ -91,7 +91,8 @@ function wrap(text, font, size, maxWidth) {
 /**
  * @param {object} r titel, nummer, kundennummer, rechnungsdatum, leistungVon, leistungBis,
  *   faelligAm, empfaengerZeilen[], einleitung, positionen[{name, beschreibung?, menge, einheit,
- *   preis, gesamt}], ustSatz, brutto, netto, ust, zahlungsaufforderung (bool), schlusstext?
+ *   preis, gesamt}], ustSatz, brutto, netto, ust, zahlungsaufforderung (bool),
+ *   ohneCode? (bool, Zahlungskasten ohne GiroCode), schlusstext?
  * @param {object} firma name, inhaber, strasse, plzOrt, tel, email, steuernummer, bank, iban
  * @param {Uint8Array} logoJpg
  */
@@ -209,24 +210,27 @@ export async function rechnungPdf(r, firma, logoJpg) {
 
   // ---------------------------------------------------------------- Zahlungskasten
   if (r.zahlungsaufforderung && firma.iban && r.brutto > 0) {
-    if (y + 70 > BOTTOM) y = neueSeite()
-    rect(L, y, R - L, 70, PALE)
+    const kasten = r.ohneCode ? 60 : 70
+    if (y + kasten > BOTTOM) y = neueSeite()
+    rect(L, y, R - L, kasten, PALE)
     t(`Bitte überweisen Sie den Betrag bis zum ${datumDE(r.faelligAm)}.`, L + 14, y + 12, { font: b })
     t(`IBAN ${firma.iban} · ${firma.inhaber}`, L + 14, y + 28, { size: 9 })
     t(`Verwendungszweck: ${r.nummer}`, L + 14, y + 41, { size: 9 })
-    t('Oder einfach den Code mit der Banking-App scannen.', L + 14, y + 54, { size: 8.5, color: GRAY })
-    const qr = QRCode.create(giroCode({ name: firma.inhaber, iban: firma.iban, betrag: r.brutto, verwendung: r.nummer }), { errorCorrectionLevel: 'M' })
-    const n = qr.modules.size
-    const size = 50
-    const c = size / n
-    const qx = R - 14 - size
-    const qTop = y + 10
-    for (let row = 0; row < n; row++) {
-      for (let col = 0; col < n; col++) {
-        if (qr.modules.get(row, col)) rect(qx + col * c, qTop + row * c, c + 0.02, c + 0.02, BLACK)
+    if (!r.ohneCode) {
+      t('Oder einfach den Code mit der Banking-App scannen.', L + 14, y + 54, { size: 8.5, color: GRAY })
+      const qr = QRCode.create(giroCode({ name: firma.inhaber, iban: firma.iban, betrag: r.brutto, verwendung: r.nummer }), { errorCorrectionLevel: 'M' })
+      const n = qr.modules.size
+      const size = 50
+      const c = size / n
+      const qx = R - 14 - size
+      const qTop = y + 10
+      for (let row = 0; row < n; row++) {
+        for (let col = 0; col < n; col++) {
+          if (qr.modules.get(row, col)) rect(qx + col * c, qTop + row * c, c + 0.02, c + 0.02, BLACK)
+        }
       }
     }
-    y += 84
+    y += kasten + 14
   } else if (r.schlusstext) {
     const zeilen = wrap(r.schlusstext, f, 9.5, R - L)
     if (y + zeilen.length * 13 > BOTTOM) y = neueSeite()

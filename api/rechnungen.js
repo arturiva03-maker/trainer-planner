@@ -155,9 +155,9 @@ export function dateiName(r) {
 }
 
 // PDF erzeugen, speichern, Pfad und Pruefsumme festschreiben (nur einmal moeglich).
-async function pdfAblegen(api, user, r, einst) {
+async function pdfAblegen(api, user, r, einst, { ohneCode = false } = {}) {
   if (r.pdf_pfad) return r
-  const bytes = await rechnungPdf(pdfDaten(r, einst), firmaAus(einst), logo())
+  const bytes = await rechnungPdf({ ...pdfDaten(r, einst), ohneCode }, firmaAus(einst), logo())
   const sha = createHash('sha256').update(Buffer.from(bytes)).digest('hex')
   const pfad = `${user.id}/${r.rechnungsdatum.slice(0, 4)}/${r.nummer}.pdf`
   await api.upload(pfad, bytes, 'application/pdf')
@@ -263,7 +263,8 @@ async function erstellen(api, user, b) {
       }
     }
   })
-  let rechnung = await pdfAblegen(api, user, r, einst)
+  // ohne_code: Zahlungskasten ohne GiroCode, gilt nur fuer diese eine PDF
+  let rechnung = await pdfAblegen(api, user, r, einst, { ohneCode: !!b.ohne_code })
 
   if (b.senden) {
     const werte = {
