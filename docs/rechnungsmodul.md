@@ -70,7 +70,8 @@ Adresse. Der echte Zähler wird erst bei der Umstellung auf die letzte lexoffice
 Kontakte übernommen, echter Zähler auf die letzte lexoffice-Nummer gesetzt, lexoffice-Knopf für Artur
 entfernt, lexoffice auf den kleinsten Tarif gestuft. Laptop-Ablage mit Unterordnern Offen, Bezahlt,
 Storniert (`tools/rechnungen_sync.py`, Aufgabenplanung stündlich). Rechnungsdesign: feine Linien,
-Zahlungskasten mit GiroCode (`api/_lib/rechnung-pdf.js`).
+Zahlungskasten mit GiroCode (`api/_lib/rechnung-pdf.js`), per API mit
+`ohne_code: true` auch ohne.
 
 ## E-Rechnung
 
