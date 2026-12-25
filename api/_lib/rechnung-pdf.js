@@ -92,7 +92,7 @@ function wrap(text, font, size, maxWidth) {
  * @param {object} r titel, nummer, kundennummer, rechnungsdatum, leistungVon, leistungBis,
  *   faelligAm, empfaengerZeilen[], einleitung, positionen[{name, beschreibung?, menge, einheit,
  *   preis, gesamt}], ustSatz, brutto, netto, ust, zahlungsaufforderung (bool),
- *   ohneCode? (bool, Zahlungskasten ohne GiroCode), schlusstext?
+ *   ohneCode? (bool, Zahlungskasten ohne GiroCode), schlusstext?; ohne faelligAm keine Frist
  * @param {object} firma name, inhaber, strasse, plzOrt, tel, email, steuernummer, bank, iban
  * @param {Uint8Array} logoJpg
  */
@@ -213,7 +213,10 @@ export async function rechnungPdf(r, firma, logoJpg) {
     const kasten = r.ohneCode ? 60 : 70
     if (y + kasten > BOTTOM) y = neueSeite()
     rect(L, y, R - L, kasten, PALE)
-    t(`Bitte überweisen Sie den Betrag bis zum ${datumDE(r.faelligAm)}.`, L + 14, y + 12, { font: b })
+    const bitte = r.faelligAm
+      ? `Bitte überweisen Sie den Betrag bis zum ${datumDE(r.faelligAm)}.`
+      : 'Bitte überweisen Sie den Betrag auf folgendes Konto:'
+    t(bitte, L + 14, y + 12, { font: b })
     t(`IBAN ${firma.iban} · ${firma.inhaber}`, L + 14, y + 28, { size: 9 })
     t(`Verwendungszweck: ${r.nummer}`, L + 14, y + 41, { size: 9 })
     if (!r.ohneCode) {

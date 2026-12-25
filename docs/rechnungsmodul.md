@@ -71,7 +71,7 @@ Kontakte übernommen, echter Zähler auf die letzte lexoffice-Nummer gesetzt, le
 entfernt, lexoffice auf den kleinsten Tarif gestuft. Laptop-Ablage mit Unterordnern Offen, Bezahlt,
 Storniert (`tools/rechnungen_sync.py`, Aufgabenplanung stündlich). Rechnungsdesign: feine Linien,
 Zahlungskasten mit GiroCode (`api/_lib/rechnung-pdf.js`), per API mit
-`ohne_code: true` auch ohne.
+`ohne_code: true` auch ohne, mit `ohne_frist: true` ohne Zahlungsziel.
 
 ## E-Rechnung
 

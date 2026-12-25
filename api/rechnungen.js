@@ -251,7 +251,7 @@ async function erstellen(api, user, b) {
         rechnungsdatum: datum,
         leistung_von: b.leistung_von || '',
         leistung_bis: b.leistung_bis || '',
-        faellig_am: plusTage(datum, einst.zahlungsziel_tage),
+        faellig_am: b.ohne_frist ? '' : plusTage(datum, einst.zahlungsziel_tage),
         einleitung: b.einleitung || '',
         positionen,
         ust_satz: ustSatz,
